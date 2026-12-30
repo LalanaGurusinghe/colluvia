@@ -1,9 +1,9 @@
-"""Step 1. Download the DMC archive of river-level and landslide-warning reports.
+"""Step 1. Download NBRO's landslide warning bulletins from the DMC website.
 
 Source : Disaster Management Centre, Sri Lanka (https://www.dmc.gov.lk), public "Reports" pages.
 Output : data/raw/<kind>/*.pdf and data/raw/<kind>_index.csv
 Re-running is safe: files already on disk are skipped.
-Usage  : python src/01_scrape_dmc.py river|landslide [max_reports]
+Usage  : python -m pipeline.step1_scrape_bulletins [max_reports]
 """
 import csv, html, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import quote
 import requests
 
-KINDS = {"river": (277, 6), "landslide": (276, 5)}      # Itemid, report_type_id
+KINDS = {"landslide": (276, 5)}                          # Itemid, report_type_id
 BASE = "https://www.dmc.gov.lk"
 RAW = Path(__file__).resolve().parents[1] / "data" / "raw"
 WORKERS, PAUSE = 3, 0.4                                  # stay gentle on a public server
@@ -62,8 +62,8 @@ def fetch(kind, row):
     return row
 
 if __name__ == "__main__":
-    kind = sys.argv[1]
-    limit = int(sys.argv[2]) if len(sys.argv) > 2 else 10**9
+    kind = "landslide"
+    limit = int(sys.argv[1]) if len(sys.argv) > 1 else 10**9
     (RAW / kind).mkdir(parents=True, exist_ok=True)
     starts = [s for s in range(0, last_start(kind) + 1, 10) if s < limit]
     with ThreadPoolExecutor(WORKERS) as ex:

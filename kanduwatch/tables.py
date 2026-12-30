@@ -1,7 +1,7 @@
 """Load the day-by-division tables (warnings, rain, forecasts) that the features are built from."""
 import pandas as pd
 
-from kw_common import DATA
+from kanduwatch.common import DATA
 
 MIN_BULLETINS = 20
 

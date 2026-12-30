@@ -1,5 +1,4 @@
 """KanduWatch LK. Run:  python app.py   then open http://localhost:8000"""
-import sys
 import threading
 import webbrowser
 from pathlib import Path
@@ -11,9 +10,9 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from kanduwatch.service import Service
+
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE / "src"))
-from kw_service import Service       # noqa: E402
 
 app, service = FastAPI(title="KanduWatch LK"), Service()
 app.add_middleware(GZipMiddleware, minimum_size=2000)

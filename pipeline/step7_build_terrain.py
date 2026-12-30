@@ -5,7 +5,7 @@ import json
 import numpy as np
 import requests
 
-from kw_common import DATA, ROOT
+from kanduwatch.common import DATA, ROOT
 
 WEST, EAST, SOUTH, NORTH, CELL = 79.70, 81.50, 5.88, 7.86, 9            # one grid step is 9 SRTM pixels, about 280 m
 OUT = ROOT / "web" / "data"

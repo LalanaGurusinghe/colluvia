@@ -1,21 +1,16 @@
 """Live inputs for the app: new DMC bulletins since the stored data ends, and current rain plus tomorrow's forecast."""
-import importlib
-import sys
 import time
-from pathlib import Path
 
 import pandas as pd
 import requests
 
-from kw_common import DATA, ROOT
-from kw_tables import warning_table
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kanduwatch.common import DATA, ROOT
+from kanduwatch.tables import warning_table
 
 
 def live_warnings(tables, today, max_pages=8):
     """Extend the stored warning table to today by reading the newest bulletins with the step 1 and step 3 code."""
-    scrape, parse = importlib.import_module("01_scrape_dmc"), importlib.import_module("03_parse_landslide")
+    from pipeline import step1_scrape_bulletins as scrape, step3_read_bulletins as parse     # loaded only when needed
     folder = ROOT / "data" / "raw" / "landslide"
     folder.mkdir(parents=True, exist_ok=True)
     stored = pd.read_csv(DATA / "landslide_reports.csv")

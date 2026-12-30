@@ -5,9 +5,9 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from kw_common import LEVELS, RESULTS, Ensemble, chance_up, load_panel
-from kw_features import build_features
-from kw_tables import load_tables
+from kanduwatch.common import LEVELS, RESULTS, Ensemble, chance_up, load_panel
+from kanduwatch.features import build_features
+from kanduwatch.tables import load_tables
 
 WINDOW = 400                       # days of history, so the longest-running features are exact
 GROUPS = {"Today's warning and its recent history": ["level_today", "level_lag1", "level_lag2", "level_lag3", "warn_days_7", "warn_days_30", "max_level_7", "days_in_warning"],
@@ -90,7 +90,7 @@ class Service:
 
     # ---- live ---------------------------------------------------------------------------------
     def load_live(self):
-        from kw_live import live_rain, live_warnings
+        from kanduwatch.live import live_rain, live_warnings
         now = pd.Timestamp.now("Asia/Colombo").tz_localize(None)
         if self.live and now - self.live["loaded"] < pd.Timedelta(minutes=60):
             return self.live["answer"]
@@ -99,7 +99,7 @@ class Service:
         rain, peak, fc, fcp = live_rain(t, today)
         old = t["rain"].index < rain.index.min()
         lt = dict(t, W=W, bulletin=b, rain=pd.concat([t["rain"][old], rain]), peak=pd.concat([t["peak"][old], peak]), fc=fc, fcp=fcp)
-        s, nxt = slice(today - pd.Timedelta(days=WINDOW), today), today + pd.Timedelta(days=1)
+        s = slice(today - pd.Timedelta(days=WINDOW), today)
         x = build_features(lt["W"].loc[s], lt["bulletin"].loc[s], lt["rain"].loc[s], lt["peak"].loc[s], fc, fcp, t["geo"], last_day_only=True)
         p = self.model.predict_proba(x)
         answer = dict(day=str(today.date()), loaded=now.strftime("%H:%M"), new_bulletins=new, up=whole(chance_up(p, x.level_today), 1000), p=[whole(p[:, i], 1000) for i in range(4)],
