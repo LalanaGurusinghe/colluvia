@@ -1,0 +1,62 @@
+{
+  "features": [
+    "level_today",
+    "level_lag1",
+    "level_lag2",
+    "level_lag3",
+    "warn_days_7",
+    "warn_days_30",
+    "max_level_7",
+    "days_in_warning",
+    "district_mean_level",
+    "national_mean_level",
+    "national_change",
+    "bulletin_today",
+    "rain_1d",
+    "rain_2d",
+    "rain_3d",
+    "rain_7d",
+    "rain_15d",
+    "rain_30d",
+    "rain_yesterday",
+    "rain_max_hour",
+    "wetness",
+    "district_rain",
+    "national_rain",
+    "fc_rain_tomorrow",
+    "fc_max_hour_tomorrow",
+    "fc_district_rain",
+    "fc_national_rain",
+    "doy_sin",
+    "doy_cos",
+    "lat",
+    "lon"
+  ],
+  "method": "Soft voting",
+  "trained_on": "2020-01-30 to 2025-12-31",
+  "params": {
+    "lightgbm": {
+      "n_estimators": 110,
+      "learning_rate": 0.020889339095736564,
+      "num_leaves": 24,
+      "min_child_samples": 549,
+      "subsample": 0.9752931314784345,
+      "colsample_bytree": 0.5222808442444061,
+      "reg_lambda": 3.4704888877038687
+    },
+    "catboost": {
+      "iterations": 250,
+      "learning_rate": 0.09376542954502831,
+      "depth": 4,
+      "l2_leaf_reg": 18.276027831785726
+    },
+    "extra_trees": {
+      "max_depth": 16,
+      "min_samples_leaf": 28,
+      "max_features": 0.2935967122017216,
+      "n_estimators": 150
+    }
+  },
+  "high_risk": 0.1163981888829794,
+  "watch": 0.0663412132677027
+}
