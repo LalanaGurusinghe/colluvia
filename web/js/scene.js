@@ -1,10 +1,10 @@
 // The 3D map: puts together the land, the weather, one column per division, the lights and the camera.
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/OrbitControls.js';
-import { EffectComposer } from './vendor/post/EffectComposer.js';
-import { RenderPass } from './vendor/post/RenderPass.js';
-import { UnrealBloomPass } from './vendor/post/UnrealBloomPass.js';
-import { OutputPass } from './vendor/post/OutputPass.js';
+import { OrbitControls } from '../vendor/OrbitControls.js';
+import { EffectComposer } from '../vendor/post/EffectComposer.js';
+import { RenderPass } from '../vendor/post/RenderPass.js';
+import { UnrealBloomPass } from '../vendor/post/UnrealBloomPass.js';
+import { OutputPass } from '../vendor/post/OutputPass.js';
 import { loadLand, buildLand, X, Z } from './land.js';
 import { makeField, makeRain, CloudPass, KEEP } from './weather.js';
 

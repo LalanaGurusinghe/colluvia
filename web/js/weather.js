@@ -1,6 +1,6 @@
 // Weather from the data: rain streaks and volumetric clouds, thicker where more rain fell that day.
 import * as THREE from 'three';
-import { Pass, FullScreenQuad } from './vendor/post/Pass.js';
+import { Pass, FullScreenQuad } from '../vendor/post/Pass.js';
 import { X, Z } from './land.js';
 
 export const KEEP = { blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };   // leave the cloud mask in the alpha channel alone

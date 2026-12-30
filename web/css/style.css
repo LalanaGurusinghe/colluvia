@@ -1,7 +1,7 @@
-@font-face{font-family:"Gemunu Libre";src:url(fonts/gemunu-libre-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap;unicode-range:U+0000-024F,U+2000-206F}
-@font-face{font-family:"Gemunu Libre";src:url(fonts/gemunu-libre-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0000-024F,U+2000-206F}
-@font-face{font-family:"Gemunu Libre";src:url(fonts/gemunu-libre-sinhala-700-normal.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0D80-0DFF,U+200D}
-@font-face{font-family:"Anek Latin";src:url(fonts/anek-latin-latin-wght-normal.woff2) format("woff2");font-weight:100 800;font-display:swap}
+@font-face{font-family:"Gemunu Libre";src:url(../fonts/gemunu-libre-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap;unicode-range:U+0000-024F,U+2000-206F}
+@font-face{font-family:"Gemunu Libre";src:url(../fonts/gemunu-libre-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0000-024F,U+2000-206F}
+@font-face{font-family:"Gemunu Libre";src:url(../fonts/gemunu-libre-sinhala-700-normal.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0D80-0DFF,U+200D}
+@font-face{font-family:"Anek Latin";src:url(../fonts/anek-latin-latin-wght-normal.woff2) format("woff2");font-weight:100 800;font-display:swap}
 
 :root{
   --mist:#dfe8e6; --paper:#f8fbfa; --ink:#17302c; --slate:#3f5450; --line:#b9c9c5; --well:rgb(23 48 44/.08); --field:#fff; --tab:#fff;
