@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KanduWatch: will the landslide warning go up tomorrow?</title>
+<meta name="description" content="Forecasts of the official landslide warning level for 108 Sri Lankan divisions, one day ahead.">
+<meta name="theme-color" content="#dfe8e6">
+<meta name="color-scheme" content="light dark">
+<script>document.documentElement.dataset.theme=(()=>{let t;try{t=localStorage.kwTheme}catch{}return t==="day"||t==="night"?t:matchMedia("(prefers-color-scheme: dark)").matches?"night":"day"})()</script>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/anek-latin-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="vendor/three.core.js">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<a class="skip" href="#panel">Skip to the forecast</a>
+
+<header class="top glass">
+  <a class="brand" href="#top" aria-label="KanduWatch, back to the map"><span lang="si" aria-hidden="true">කඳු</span>KanduWatch</a>
+  <nav aria-label="Page sections">
+    <a href="#top">Map</a><a href="#results">How good is it?</a><a href="#method">How it works</a>
+  </nav>
+  <p class="safety"><span class="long">Student project. </span>Follow NBRO and DMC. In danger, call <a href="tel:117">117</a>.</p>
+  <button id="look" class="icon" aria-label="Switch to night"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/></g></svg></button>
+  <button id="gear" class="icon" popovertarget="settings" aria-label="Picture settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+  <div id="settings" popover class="glass" role="dialog" aria-label="Picture settings">
+    <label for="quality">Picture quality</label>
+    <select id="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="medium">Medium</option><option value="light">Light, for slow computers</option></select>
+    <p class="note" id="quality-now"></p>
+  </div>
+</header>
+
+<main id="top">
+  <section class="stage" aria-label="Forecast map">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+
+    <div id="panel" class="panel glass" tabindex="-1">
+      <h1 class="question">Will the landslide warning go up tomorrow?</h1>
+      <label class="field" for="division">Division</label>
+      <select id="division"></select>
+
+      <div class="tabs" role="tablist" aria-label="Forecast or what if">
+        <button role="tab" id="tab-forecast" aria-controls="view" aria-selected="true">Forecast</button>
+        <button role="tab" id="tab-whatif" aria-controls="view" aria-selected="false" tabindex="-1">What if?</button>
+      </div>
+
+      <div id="view" role="tabpanel" aria-labelledby="tab-forecast">
+        <form id="whatif" hidden>
+          <fieldset><legend>Official level today</legend><div class="levels" id="levels"></div></fieldset>
+          <label for="rain">Rain today <output id="rain-out" for="rain"></output></label>
+          <input type="range" id="rain" min="0" max="250" step="5">
+          <label for="fc">Rain forecast for tomorrow <output id="fc-out" for="fc"></output></label>
+          <input type="range" id="fc" min="0" max="250" step="5">
+          <button type="reset" class="plain" id="reset">Go back to the real values</button>
+        </form>
+
+        <div class="answer" aria-live="polite">
+          <p class="chance"><strong id="chance">…</strong><span id="chance-text">Loading the forecast</span></p>
+          <p id="outcome" class="outcome"></p>
+        </div>
+
+        <h2>Chance of each level tomorrow</h2>
+        <div id="split" class="split" aria-hidden="true"></div>
+        <ul id="legend" class="legend"></ul>
+
+        <h2 id="why-title">What moves the chance of going up</h2>
+        <ul id="why" class="why"></ul>
+        <p class="note" id="why-note">Points added or removed compared with an everyday value. They overlap, so they don't add up.</p>
+      </div>
+    </div>
+
+    <div class="side">
+      <aside class="rank glass" aria-labelledby="rank-title">
+        <h2 id="rank-title">Most likely to go up</h2>
+        <ol id="rank"></ol>
+      </aside>
+      <div class="cam glass" role="group" aria-label="Move the map">
+        <button class="icon" data-cam="left" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v5h5M5.4 10a7.5 7.5 0 1 1-.7 5"/></svg></button>
+        <button class="icon" data-cam="right" aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v5h-5M18.6 10a7.5 7.5 0 1 0 .7 5"/></svg></button>
+        <button class="icon" data-cam="near" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="icon" data-cam="far" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button class="icon" data-cam="top" aria-label="View from above"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 5-8 5-8-5zM4 12.5l8 5 8-5"/></svg></button>
+        <button class="icon" data-cam="home" aria-label="Reset the view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 5l8 6.5M6.5 10v9h11v-9"/></svg></button>
+      </div>
+      <div class="key glass" role="group" aria-label="Map key">
+        <p>Column height: chance of going up</p>
+        <div class="ramp" aria-hidden="true"></div><div class="ramp-ends" aria-hidden="true"><span>0%</span><span>75%</span></div>
+        <p>Disc: official level today</p>
+        <ul><li><i class="l0"></i>None</li><li><i class="l1"></i>Yellow</li><li><i class="l2"></i>Amber</li><li><i class="l3"></i>Red</li></ul>
+        <p class="pulse"><i></i>Ring: it really went up the next day</p>
+      </div>
+    </div>
+
+    <div class="time glass">
+      <div class="time-head">
+        <button id="play" class="round" aria-pressed="false" aria-label="Play the year"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+        <p class="date" id="date" aria-live="off"></p>
+        <p id="day-note" class="day-note"></p>
+        <div class="time-actions">
+          <button id="motion" class="plain" aria-pressed="false">Hide the weather</button>
+          <button id="live" class="solid">Get today's forecast</button>
+        </div>
+      </div>
+      <div class="track">
+        <canvas id="bars" aria-hidden="true"></canvas>
+        <input type="range" id="day" min="0" value="0" step="1" aria-label="Day in 2026">
+      </div>
+      <div class="months" id="months" aria-hidden="true"></div>
+      <p class="note">Taller bars: more risk across the hill country. Dots: warnings really went up the next day.</p>
+    </div>
+    <p id="boot" class="boot glass" role="status"><i aria-hidden="true"></i>Building the hill country</p>
+    <p id="status" class="status" role="status" hidden></p>
+  </section>
+
+  <section id="results" class="sheet">
+    <h2>It's a good guide, not an alarm</h2>
+    <p class="lead">The model learned from 2020 to 2025 and was then tested on 2026.</p>
+    <div class="dots-row">
+      <figure><div id="dots-caught" class="dots" role="img"></div><figcaption id="cap-caught"></figcaption></figure>
+      <figure><div id="dots-right" class="dots" role="img"></div><figcaption id="cap-right"></figcaption></figure>
+    </div>
+    <h3>Compared with simpler methods</h3>
+    <p>The score is average precision for "the warning goes up tomorrow". Higher is better.</p>
+    <table id="scores"><thead><tr><th scope="col">Method</th><th scope="col">Score on 2026</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section id="method" class="sheet">
+    <h2>How a forecast is made</h2>
+    <ol class="steps">
+      <li><h3>Read the bulletins</h3><p>NBRO's landslide bulletins are collected from the Disaster Management Centre website, and the table in each PDF is read.</p></li>
+      <li><h3>Add the rain</h3><p>Each division gets its rain over the last 30 days and the forecast for tomorrow.</p></li>
+      <li><h3>Ask three models</h3><p>LightGBM, CatBoost and Extra Trees each give a chance for every warning level.</p></li>
+      <li><h3>Average them</h3><p>The chance of going up is the total for the levels above today's.</p></li>
+    </ol>
+    <h3>What it can't tell you</h3>
+    <ul class="limits">
+      <li>It forecasts the official warning, not whether a slope will fail.</li>
+      <li>A day without a bulletin is treated as no warning, even if one was never uploaded.</li>
+      <li>Rain is modelled on a grid of about 9 km, so very local storms are missed.</li>
+      <li>In today's forecast, today's rain includes predicted rain for the hours still to come.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Made by Lalana Gurusinghe for CM4371, University of Moratuwa. <a href="https://github.com/LalanaGurusinghe/kanduwatch-lk">Code and data on GitHub</a></p>
+  <p>Warnings: NBRO, published by the <a href="https://www.dmc.gov.lk">Disaster Management Centre</a>. Rain: <a href="https://open-meteo.com">Open-Meteo</a>, CC BY 4.0. Terrain: NASA SRTM, from Terrain Tiles on AWS. Boundaries: Irrigation Department.</p>
+</footer>
+<noscript><p class="status">KanduWatch needs JavaScript. Turn it on and reload the page.</p></noscript>
+</body>
+</html>
