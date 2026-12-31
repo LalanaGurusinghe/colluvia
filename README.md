@@ -1,15 +1,17 @@
-# KanduWatch LK
+# <img src="web/icon.svg" width="40" alt=""> Colluvia
 
 **Will the official landslide warning for a Sri Lankan division go up tomorrow?**
 
-KanduWatch learns from seven years of official landslide bulletins and rainfall. For each of 108 Divisional Secretariat (DS) divisions, it gives the chance of every warning level for the next day: none, Yellow, Amber or Red. The forecasts are shown on an interactive 3D map of the hill country.
+Colluvia learns from seven years of official landslide bulletins and rainfall. For each of 108 Divisional Secretariat (DS) divisions, it gives the chance of every warning level for the next day: none, Yellow, Amber or Red. The forecasts are shown on an interactive 3D map of the hill country.
+
+The name comes from *colluvium*, the loose soil and rock that rain and gravity carry down a slope.
 
 Individual project for CM4371 Machine Learning and Pattern Recognition, University of Moratuwa.
 
 > [!WARNING]
 > This is a student project, not an official warning. Always follow NBRO and the Disaster Management Centre. In danger, call **117**.
 
-![KanduWatch showing the forecasts for 22 October 2026 on a 3D map](docs/images/app-night.jpg)
+![Colluvia showing the forecasts for 22 October 2026 on a 3D map](docs/images/app-night.jpg)
 
 ## Contents
 
@@ -17,6 +19,7 @@ Individual project for CM4371 Machine Learning and Pattern Recognition, Universi
 - [What the app does](#what-the-app-does)
 - [Dataset](#dataset)
 - [Model and results](#model-and-results)
+- [Explaining the forecasts](#explaining-the-forecasts)
 - [How it works](#how-it-works)
 - [Project structure](#project-structure)
 - [Rebuild everything](#rebuild-everything)
@@ -29,8 +32,8 @@ Individual project for CM4371 Machine Learning and Pattern Recognition, Universi
 You need Python 3.12 or newer. The trained model and the data are included.
 
 ```bash
-git clone https://github.com/LalanaGurusinghe/kanduwatch-lk.git
-cd kanduwatch-lk
+git clone https://github.com/LalanaGurusinghe/colluvia.git
+cd colluvia
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -48,16 +51,21 @@ If Ubuntu says that `venv` is missing, run `sudo apt install python3-venv` first
 | Part | What you can do |
 |---|---|
 | **3D map** | See every division on real terrain. Column height is the chance of the warning going up, the disc is today's official level, and a ring marks a warning that really went up the next day. Rain and clouds follow that day's rainfall. |
-| **Forecast** | Pick a division to see the chance of each level, what moved the chance, and what really happened. |
+| **Forecast** | Pick a division to see the chance of each level, the reasons behind it, and what really happened. |
 | **What if?** | Set today's level, today's rain and tomorrow's forecast rain. The prediction updates as you move the sliders. |
 | **Timeline** | Move to any day of 2026, or play the whole year. |
 | **Today's forecast** | Read the newest bulletins and current rain, then forecast tomorrow. |
+| **Why?** | See the reasons add up to the forecast, how other rainfall would change it, whether the three models agree, and which inputs matter most. |
+| **How good is it?** | Move the alert level and watch the caught warnings and false alarms change. Check the percentages, the mixed-up levels and every other method. |
+| **How it works** | Follow the chosen division from its bulletins and rain to its final percentage. |
 
 It has day and night looks, works with a keyboard and on phones, and still gives forecasts in a browser without 3D support.
 
-| What if? | Test results |
+| Why? | How good is it? |
 |---|---|
-| ![What if screen with rain sliders](docs/images/what-if.jpg) | ![Test results compared with simpler methods](docs/images/results.jpg) |
+| ![Reasons that add up to a 74 percent forecast for Ratnapura](docs/images/why.jpg) | ![Alert level slider with caught warnings and false alarms](docs/images/results.jpg) |
+| **What matters most** | **What if?** |
+| ![Effect of the 12 strongest inputs on 400 forecasts](docs/images/what-matters.jpg) | ![What if screen with rain sliders](docs/images/what-if.jpg) |
 
 ## Dataset
 
@@ -93,6 +101,17 @@ CatBoost alone did as well on 2026. The ensemble was kept because it scored best
 
 The app's "High" chance label caught 43% of the real increases, and about 15% of those labels were right. Use it as a guide to where to look first, not as an alarm. All scores are in [results/metrics.json](results/metrics.json).
 
+## Explaining the forecasts
+
+Every forecast is explained with **Shapley values** (SHAP), worked out on the final averaged model.
+
+- **One forecast.** The 31 inputs are put into five groups. All 32 combinations of the groups are tried against 60 ordinary days from 2024 and 2025, so the values are exact for those days. The ordinary chance plus the five values equals the forecast.
+- **The whole year.** Each input gets its own value for 400 forecasts from 2026, half of them with a raised chance. These values are estimated by adding the inputs in 96 random orders.
+
+I checked the group values against all 120 possible orders, and the single inputs against the `shap` library (correlation above 0.99 on two forecasts). The first check is in [tests/test_explain.py](tests/test_explain.py).
+
+The values explain how the model reasons. They don't prove what causes a landslide or a warning.
+
 ## How it works
 
 ```mermaid
@@ -109,12 +128,13 @@ flowchart LR
     H --> I[3D map in<br>the browser]
 ```
 
-The server gives the page its data through four addresses:
+The server gives the page its data through five addresses:
 
 | Address | Returns |
 |---|---|
 | `GET /api/year` | Forecasts for every division and day of 2026 |
-| `GET /api/explain?day=…&division=…` | One forecast with its reasons |
+| `GET /api/explain?day=…&division=…` | One forecast with its reasons, each model's answer and the last 30 days |
+| `GET /api/rain-grid?day=…&division=…` | The chance for 81 mixes of rain today and tomorrow |
 | `POST /api/predict` | A "what if" forecast from the user's own values |
 | `GET /api/live` | Forecasts for tomorrow from the newest data |
 
@@ -123,17 +143,18 @@ While the app is running, you can try them at http://localhost:8000/docs (needs 
 ## Project structure
 
 ```text
-kanduwatch-lk/
+colluvia/
 ├── app.py                  Starts the web app
-├── kanduwatch/             Code shared by the app and the training
+├── colluvia/               Code shared by the app and the training
 │   ├── common.py           Folders, the ensemble and the scores
 │   ├── tables.py           Loads warnings, rain and forecasts by day
 │   ├── features.py         Builds the 31 inputs
+│   ├── explain.py          Works out the Shapley values
 │   ├── live.py             Gets today's bulletins and rain
 │   └── service.py          Answers everything the web page asks for
-├── pipeline/               Builds the dataset and trains the models, steps 1 to 7
+├── pipeline/               Builds the dataset and trains the models, steps 1 to 8
 ├── web/                    The web page: HTML, CSS and JavaScript
-│   ├── js/                 main (page), scene, land and weather (3D map)
+│   ├── js/                 main (page), sections and charts, scene, land and weather (3D map)
 │   ├── css/  fonts/
 │   ├── data/               Terrain for the 3D map
 │   └── vendor/             Three.js, included so the app works offline
@@ -141,7 +162,7 @@ kanduwatch-lk/
 │   ├── README.md           Data card
 │   └── processed/          The published dataset
 ├── models/                 The trained ensemble
-├── results/                Test scores, tuned settings and 2026 predictions
+├── results/                Test scores, tuned settings, explanations and 2026 predictions
 ├── tests/                  Automatic checks
 ├── docs/images/            Screenshots
 ├── requirements.txt        To run the app and the pipeline
@@ -161,6 +182,7 @@ You don't need this to run the app. To rebuild the data and the models from the 
 | 5 | `python -m pipeline.step5_build_panel` | Builds the table used for modelling |
 | 6 | `python -m pipeline.step6_train_models` | Trains and tests the models |
 | 7 | `python -m pipeline.step7_build_terrain` | Builds the terrain for the 3D map |
+| 8 | `python -m pipeline.step8_explain_model` | Works out which inputs matter most (about 1 minute) |
 
 Step 6 reuses the tuned settings in `results/best_params.json`. Delete that file to tune again (about 20 minutes).
 
@@ -173,7 +195,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-They check the dataset against a news report, that no input uses information from the future, and that the app gives correct answers and refuses wrong input.
+They check the dataset against a news report, that no input uses information from the future, that the reasons add up to the forecast, and that the app gives correct answers and refuses wrong input.
 
 ## Limitations
 
@@ -190,6 +212,7 @@ They check the dataset against a news report, that no input uses information fro
 - **Terrain:** NASA SRTM elevation, through [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/)
 - **Software:** scikit-learn, LightGBM, CatBoost, Optuna, pandas, pdfplumber, RapidFuzz, FastAPI and [Three.js](https://threejs.org) (MIT)
 - **Fonts:** Gemunu Libre and Anek Latin, SIL Open Font Licence
+- **Explanations:** Lundberg and Lee, [A Unified Approach to Interpreting Model Predictions](https://arxiv.org/abs/1705.07874), 2017
 - **AI assistance:** Claude (Anthropic), for coding and documentation
 
 Made by [Lalana Gurusinghe](https://github.com/LalanaGurusinghe), Faculty of Information Technology, University of Moratuwa.
