@@ -78,7 +78,7 @@ const drawAll = () => { if (shown.why) drawSwarm(); if (shown.good) drawGood(); 
 
 /** A new forecast has been explained: show it in the sections too. */
 export function follow(r, D, place, live) {
-  now = { r, D, place, live, day: live ? 'live' : D.day };
+  now = { r, D, place, live, day: live ? D.key : D.day };
   drawWhy(); if (shown.why) loadGrid(); if (shown.how) drawHow();
   for (const s of document.querySelectorAll('.pick')) s.value = $('division').value;
 }

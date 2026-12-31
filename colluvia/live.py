@@ -41,28 +41,37 @@ def live_warnings(tables, today, max_pages=8):
     return W, bulletin, len(new)
 
 
-def ask(g):
-    q = dict(latitude=",".join(g.lat.round(3).astype(str)), longitude=",".join(g.lon.round(3).astype(str)),
-             hourly="precipitation", past_days=92, forecast_days=3, timezone="Asia/Colombo")
-    for k in range(4):
-        try:
-            a = requests.get("https://api.open-meteo.com/v1/forecast", params=q, timeout=90)
-            a.raise_for_status()
-            return a.json()
-        except requests.RequestException:
-            if k == 3:
-                raise
-            time.sleep(3 * (k + 1))
+def rain_request(tables, today):
+    """The addresses to read, one for each half of the divisions. Only days newer than the stored rain are asked for, because
+    Open-Meteo counts a long period as many calls."""
+    past = min(92, max(2, (today - tables["rain"].index.max()).days + 2))
+    g, half = tables["geo"].loc[tables["keep"]], len(tables["keep"]) // 2
+    line = lambda c: ",".join(c.round(3).astype(str))
+    urls = [f"https://api.open-meteo.com/v1/forecast?latitude={line(h.lat)}&longitude={line(h.lon)}&hourly=precipitation"
+            f"&past_days={past}&forecast_days=2&timezone=Asia%2FColombo" for h in (g[:half], g[half:])]
+    return dict(urls=urls, hours=pd.date_range(today - pd.Timedelta(days=past), periods=(past + 2) * 24, freq="h"))
 
 
-def live_rain(tables, today):
-    """Hourly rain for the last 92 days and tomorrow's forecast for all divisions, in two requests."""
-    keep = tables["keep"]
-    g = tables["geo"].loc[keep]
-    half = len(keep) // 2
-    total, peak = {}, {}
-    for c, j in zip(keep, ask(g[:half]) + ask(g[half:])):
-        s = pd.Series(j["hourly"]["precipitation"], index=pd.to_datetime(j["hourly"]["time"]), dtype=float)
-        total[c], peak[c] = s.resample("D").sum(min_count=20), s.resample("D").max()
-    total, peak = pd.DataFrame(total), pd.DataFrame(peak)
-    return total.loc[:today], peak.loc[:today], total, peak       # past rain, past peak, and tables holding tomorrow
+def fetch_rain(urls):
+    """Hourly rain for every division, in order. A refusal is not repeated: asking again would only be refused again."""
+    out = []
+    for u in urls:
+        for k in range(3):
+            try:
+                a = requests.get(u, timeout=60)
+                a.raise_for_status()
+                break
+            except requests.RequestException as e:
+                if k == 2 or e.response is not None:
+                    raise
+                time.sleep(2)
+        out += [x["hourly"]["precipitation"] for x in a.json()]
+    return out
+
+
+def rain_tables(hourly, hours, keep):
+    """Daily total and heaviest hour, one row per day and one column per division."""
+    if len(hourly) != len(keep) or any(len(h) != len(hours) for h in hourly):
+        raise ValueError("The rain data does not cover every division and hour.")
+    h = pd.DataFrame(dict(zip(keep, hourly)), index=hours, dtype=float).resample("D")
+    return h.sum(min_count=20), h.max()

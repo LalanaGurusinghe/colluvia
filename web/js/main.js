@@ -39,7 +39,7 @@ function showWhy(r) {
 }
 
 async function explain() {
-  const me = ++asked, id = Y.divisions[state.i].id, day = state.live ? 'live' : D.day;
+  const me = ++asked, id = Y.divisions[state.i].id, day = state.live ? live.key : D.day;
   try {
     const r = await ask(`/api/explain?day=${day}&division=${encodeURIComponent(id)}`);
     if (me !== asked) return;
@@ -58,7 +58,7 @@ function guess() {
   wait = setTimeout(async () => {
     const me = ++asked;
     try {
-      const r = await ask('/api/predict', { day: state.live ? 'live' : D.day, division: Y.divisions[state.i].id, level, rain, forecast });
+      const r = await ask('/api/predict', { day: state.live ? live.key : D.day, division: Y.divisions[state.i].id, level, rain, forecast });
       if (me !== asked) return;
       showAnswer(r.level, r.up, r.p); showWhy(r);
       const place = Y.divisions[state.i].district, up = [...D.up], today = [...D.today];
@@ -129,13 +129,24 @@ function play() {
   playing = setInterval(() => { if (state.d >= Y.days.length - 1) { stop(); showDay(); return; } state.d++; showDay(true); }, 260);
 }
 
+// The server reads the rain. If the rain service refuses it, this browser reads the rain and sends it to the server.
+async function today() {
+  try { return await ask('/api/live'); }
+  catch (e) {
+    if (!e.data?.rain_urls) throw e;
+    let parts;
+    try { parts = await Promise.all(e.data.rain_urls.map(u => ask(u))); } catch { throw e; }
+    return ask('/api/live', { hourly: parts.flat().map(d => d.hourly.precipitation) });
+  }
+}
+
 async function goLive() {
   const b = $('live');
   if (b.getAttribute('aria-busy') === 'true') return;
   stop(); if (state.whatif) tab(false);
   b.setAttribute('aria-busy', true); b.textContent = 'Getting today\'s data';
   notice('Reading the newest DMC bulletins and rain. This can take half a minute.');
-  try { live = await ask('/api/live'); state.live = true; showDay(); notice(live.new_bulletins ? '' : `Loaded. No landslide bulletin has been posted since ${SHORT.format(asDate(Y.days.at(-1)))}.`, 7000); }
+  try { live = await today(); state.live = true; showDay(); notice(live.new_bulletins ? '' : `Loaded. No landslide bulletin has been posted since ${SHORT.format(asDate(Y.days.at(-1)))}.`, 7000); }
   catch (e) { notice(e.message, 12000); }
   b.removeAttribute('aria-busy'); b.textContent = 'Get today\'s forecast';
 }

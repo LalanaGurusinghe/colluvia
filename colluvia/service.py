@@ -1,5 +1,6 @@
 """Everything the website asks for: the 2026 forecasts, one division's reasons, what-if questions and live forecasts."""
 import json
+import secrets
 from functools import lru_cache
 
 import numpy as np
@@ -11,6 +12,7 @@ from colluvia.features import build_features
 from colluvia.tables import load_tables
 
 WINDOW = 400                       # days of history, so the longest-running features are exact
+VISITORS = 8                      # live forecasts kept for visitors who fetched the rain themselves
 GRID = [0, 5, 10, 20, 35, 50, 75, 100, 150]     # mm, for the rain grid
 
 
@@ -24,9 +26,9 @@ def whole(a, scale=1):
 
 class Service:
     def __init__(self):
-        self.model, self.tables, self.live = Ensemble(), load_tables(), None
+        self.model, self.tables, self.live = Ensemble(), load_tables(), {}
         self.explainer = Explainer(self.model, ordinary_days(load_panel()[0], self.model.features))
-        self.keep = self.tables["keep"]
+        self.keep, self.bulletins = self.tables["keep"], None
 
     # ---- the whole test year, worked out once -------------------------------------------------
     @lru_cache(maxsize=1)
@@ -47,10 +49,10 @@ class Service:
 
     # ---- one division: reasons and what-if ----------------------------------------------------
     def source(self, day):
-        if day == "live":
-            if self.live is None:
-                raise LookupError("Load the live forecast first.")
-            return self.live["tables"], self.live["day"]
+        if str(day).startswith("live"):
+            if day not in self.live:
+                raise LookupError("This live forecast has expired. Press \"Get today's forecast\" again.")
+            return self.live[day]["tables"], self.live[day]["day"]
         return self.tables, pd.Timestamp(day)
 
     def row(self, day, division, change=None):
@@ -113,20 +115,29 @@ class Service:
         return dict(mm=GRID, up=[whole(r, 1000) for r in up], level=level, rain=now["rain"], forecast=now["forecast"], now=now["up"])
 
     # ---- live ---------------------------------------------------------------------------------
-    def load_live(self):
-        from colluvia.live import live_rain, live_warnings
+    def load_live(self, hourly=None):
+        """Forecast from the newest bulletins and rain. Rain sent by a visitor's browser gets its own key, so nobody else sees it."""
+        from colluvia.live import fetch_rain, live_warnings, rain_request, rain_tables
         now = pd.Timestamp.now("Asia/Colombo").tz_localize(None)
-        if self.live and now - self.live["loaded"] < pd.Timedelta(minutes=60):
-            return self.live["answer"]
+        fresh = lambda x: x and now - x["loaded"] < pd.Timedelta(minutes=60) and now.date() == x["loaded"].date()
+        if hourly is None and fresh(self.live.get("live")):
+            return self.live["live"]["answer"]
         t, today = self.tables, now.normalize()
-        W, b, new = live_warnings(t, today)
-        rain, peak, fc, fcp = live_rain(t, today)
-        old = t["rain"].index < rain.index.min()
-        lt = dict(t, W=W, bulletin=b, rain=pd.concat([t["rain"][old], rain]), peak=pd.concat([t["peak"][old], peak]), fc=fc, fcp=fcp)
+        if not fresh(self.bulletins):
+            self.bulletins = dict(loaded=now, found=live_warnings(t, today))
+        W, b, new = self.bulletins["found"]
+        ask = rain_request(t, today)
+        fc, fcp = rain_tables(fetch_rain(ask["urls"]) if hourly is None else hourly, ask["hours"], self.keep)
+        rain, peak = fc.loc[:today], fcp.loc[:today]
         s = slice(today - pd.Timedelta(days=WINDOW), today)
-        x = build_features(lt["W"].loc[s], lt["bulletin"].loc[s], lt["rain"].loc[s], lt["peak"].loc[s], fc, fcp, t["geo"], last_day_only=True)
+        old = lambda k: t[k].loc[s.start:rain.index.min() - pd.Timedelta(days=1)]
+        lt = dict(t, W=W.loc[s], bulletin=b.loc[s], rain=pd.concat([old("rain"), rain]), peak=pd.concat([old("peak"), peak]), fc=fc, fcp=fcp)
+        x = build_features(lt["W"], lt["bulletin"], lt["rain"], lt["peak"], fc, fcp, t["geo"], last_day_only=True)
         p = self.model.predict_proba(x)
-        answer = dict(day=str(today.date()), loaded=now.strftime("%H:%M"), new_bulletins=new, up=whole(chance_up(p, x.level_today), 1000), p=[whole(p[:, i], 1000) for i in range(4)],
+        key = "live" if hourly is None else "live-" + secrets.token_hex(6)
+        answer = dict(key=key, day=str(today.date()), loaded=now.strftime("%H:%M"), new_bulletins=new, up=whole(chance_up(p, x.level_today), 1000), p=[whole(p[:, i], 1000) for i in range(4)],
                       today=whole(x.level_today), rain=whole(x.rain_1d), forecast=whole(x.fc_rain_tomorrow))
-        self.live = dict(tables=lt, day=today, loaded=now, answer=answer)
+        self.live[key] = dict(tables=lt, day=today, loaded=now, answer=answer)
+        for k in [k for k in self.live if k != "live"][:-VISITORS]:
+            self.live.pop(k, None)
         return answer

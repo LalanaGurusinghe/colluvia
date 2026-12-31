@@ -49,7 +49,7 @@ If Ubuntu says that `venv` is missing, run `sudo apt install python3-venv` first
 
 **https://colluvia.onrender.com**
 
-It runs on Render's free plan. After 15 quiet minutes it sleeps, so the first visit can take a minute. "Get today's forecast" depends on the DMC website and Open-Meteo, which don't always answer a shared server. It is more reliable on your own computer.
+It runs on Render's free plan. After 15 quiet minutes it sleeps, so the first visit can take a minute. "Get today's forecast" reads the DMC website and Open-Meteo. Open-Meteo limits shared servers, so when it refuses Render, the visitor's browser reads the rain and sends it to the app.
 
 On your own computer, all of 2026 works without internet. Only "Get today's forecast" needs a connection.
 
@@ -146,7 +146,7 @@ flowchart LR
     H --> I[3D map in<br>the browser]
 ```
 
-The server gives the page its data through five addresses:
+The server gives the page its data through six addresses:
 
 | Address | Returns |
 |---|---|
@@ -155,6 +155,7 @@ The server gives the page its data through five addresses:
 | `GET /api/rain-grid?day=…&division=…` | The chance for 81 mixes of rain today and tomorrow |
 | `POST /api/predict` | A "what if" forecast from the user's own values |
 | `GET /api/live` | Forecasts for tomorrow from the newest data |
+| `POST /api/live` | The same, with rain that the visitor's browser read |
 
 While the app is running, you can try them at http://localhost:8000/docs (needs internet).
 

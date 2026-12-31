@@ -49,3 +49,31 @@ def test_rain_grid_matches_what_if(client):
     one = client.post("/api/predict", json=dict(q, level=g["level"], rain=g["mm"][2], forecast=g["mm"][6])).json()
     assert g["up"][6][2] / 1000 == pytest.approx(one["up"], abs=0.001)
     assert client.get("/api/rain-grid", params=dict(q, division="NOWHERE")).status_code == 404
+
+
+def test_visitor_can_send_the_rain(client, monkeypatch):
+    """When the rain service refuses the server, the page reads the rain and sends it. Bulletins are not downloaded here."""
+    import requests
+
+    import colluvia.live as live
+    from app import service
+
+    def stored(t, today):
+        days = live.pd.date_range(today - live.pd.Timedelta(days=400), today)
+        return *(t[k].reindex(days).fillna(0).astype(int) for k in ("W", "bulletin")), 0
+    monkeypatch.setattr(live, "live_warnings", stored)
+    monkeypatch.setattr(service, "live", {})
+    monkeypatch.setattr(service, "bulletins", None)
+    refused = requests.Response()
+    refused.status_code = 429
+    monkeypatch.setattr(live.requests, "get", lambda *a, **k: refused)
+    r = client.get("/api/live")
+    assert r.status_code == 503 and len(r.json()["rain_urls"]) == 2
+    hours = 24 * (int(r.json()["rain_urls"][0].split("past_days=")[1].split("&")[0]) + 2)
+    dry, wet = (client.post("/api/live", json=dict(hourly=[[mm] * hours] * 108)).json() for mm in (0, 4))
+    assert sum(wet["up"]) > sum(dry["up"])
+    assert wet["key"] != dry["key"]                              # one visitor's rain is never shown to another
+    assert client.get("/api/explain", params=dict(day=wet["key"], division=RATNAPURA)).json()["rain"] == pytest.approx(96)
+    assert client.get("/api/explain", params=dict(day="live-000000000000", division=RATNAPURA)).status_code == 409
+    assert client.post("/api/live", json=dict(hourly=[[0] * 5] * 3)).status_code == 422
+    assert client.post("/api/live", json=dict(hourly=[[-1] * hours] * 108)).status_code == 422

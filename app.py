@@ -2,14 +2,17 @@
 import threading
 import webbrowser
 from pathlib import Path
+from typing import Annotated
 
 import requests
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from colluvia.live import rain_request
 from colluvia.service import Service
 
 HERE = Path(__file__).resolve().parent
@@ -27,17 +30,22 @@ async def fresh(request, call_next):
 
 
 class Question(BaseModel):
-    day: str = Field(pattern=r"^(live|2026-\d\d-\d\d)$")
+    day: str = Field(pattern=r"^(live(-[0-9a-f]{12})?|2026-\d\d-\d\d)$")
     division: str
     level: int = Field(ge=0, le=3)
     rain: float = Field(ge=0, le=500)
     forecast: float = Field(ge=0, le=500)
 
 
+class Rain(BaseModel):
+    """Hourly rain in mm, one list per division, that the visitor's browser read from Open-Meteo."""
+    hourly: list[list[Annotated[float, Field(ge=0, le=400)] | None]] = Field(max_length=200)
+
+
 def check(day, division):
     if division not in service.keep:
         raise HTTPException(404, "That division is not in the dataset.")
-    if day != "live" and day not in service.year()["days"]:
+    if not day.startswith("live") and day not in service.year()["days"]:
         raise HTTPException(404, "Pick a day from 1 January to 26 December 2026.")
 
 
@@ -76,16 +84,31 @@ def predict(q: Question):
     return answer(q.day, q.division, dict(level=q.level, rain=q.rain, forecast=q.forecast))
 
 
-@app.get("/api/live")
-def live():
+def load(hourly=None):
     try:
-        return service.load_live()
+        return service.load_live(hourly)
     except RuntimeError as e:
         print("Live forecast failed:", e, flush=True)
         raise HTTPException(503, "The Disaster Management Centre website did not answer, so today's bulletins could not be read. Try again later. The 2026 forecasts still work.")
+
+
+@app.get("/api/live")
+def live():
+    try:
+        return load()
     except requests.RequestException as e:
         print("Live forecast failed: Open-Meteo:", getattr(e.response, "status_code", None) or type(e).__name__, flush=True)
-        raise HTTPException(503, "The rain service (Open-Meteo) did not answer. It limits how often one address can ask. Try again later. The 2026 forecasts still work.")
+        urls = rain_request(service.tables, service.bulletins["found"][0].index.max())["urls"]
+        return JSONResponse(dict(detail="The rain service (Open-Meteo) did not answer. Try again later. The 2026 forecasts still work.", rain_urls=urls), 503)
+
+
+@app.post("/api/live")
+def live_with_rain(q: Rain):
+    """Open-Meteo limits shared servers. The page can then read the rain itself and send it here."""
+    try:
+        return load(q.hourly)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
 
 
 app.mount("/", StaticFiles(directory=HERE / "web", html=True), name="web")

@@ -14,6 +14,6 @@ export async function ask(url, body) {
   let r;
   try { r = await fetch(url, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
   catch { throw new Error('Colluvia has stopped running. Start it again with "python app.py", then reload this page.'); }
-  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(typeof j.detail === 'string' ? j.detail : 'The forecast could not be worked out. Reload the page and try again.'); }
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(typeof j.detail === 'string' ? j.detail : 'The forecast could not be worked out. Reload the page and try again.'), { data: j }); }
   return r.json();
 }
