@@ -44,7 +44,11 @@ class Ensemble:
         self.bases, self.meta, self.fill = b["bases"], b["meta"], pd.Series(b["fill"])
         self.features = self.info["features"]
 
-    def predict_proba(self, x):
+    def each(self, x):
+        """The probabilities from every base model on its own."""
         x = x[self.features].astype(float)
-        ps = [m.predict_proba(x.fillna(self.fill) if n == "extra_trees" else x) for n, m in self.bases.items()]
+        return {n: m.predict_proba(x.fillna(self.fill) if n == "extra_trees" else x) for n, m in self.bases.items()}
+
+    def predict_proba(self, x):
+        ps = list(self.each(x).values())
         return np.mean(ps, 0) if self.meta is None else self.meta.predict_proba(meta_inputs(ps))

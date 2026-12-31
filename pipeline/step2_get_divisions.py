@@ -7,7 +7,7 @@ import json
 import pandas as pd
 import requests
 
-from kanduwatch.common import DATA
+from colluvia.common import DATA
 
 URL = "https://services3.arcgis.com/J7ZFXmR8rSmQ3FGf/arcgis/rest/services/{}/FeatureServer/0/query"
 

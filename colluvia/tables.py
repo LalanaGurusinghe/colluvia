@@ -1,7 +1,7 @@
 """Load the day-by-division tables (warnings, rain, forecasts) that the features are built from."""
 import pandas as pd
 
-from kanduwatch.common import DATA
+from colluvia.common import DATA
 
 MIN_BULLETINS = 20
 

@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from kanduwatch.features import build_features
+from colluvia.features import build_features
 
 DIVISION, TODAY = "RATNAPURA|RATNAPURA", pd.Timestamp("2026-10-22")
 

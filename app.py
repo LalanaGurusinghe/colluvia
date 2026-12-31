@@ -1,4 +1,4 @@
-"""KanduWatch LK. Run:  python app.py   then open http://localhost:8000"""
+"""Colluvia. Run:  python app.py   then open http://localhost:8000"""
 import threading
 import webbrowser
 from pathlib import Path
@@ -10,11 +10,11 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from kanduwatch.service import Service
+from colluvia.service import Service
 
 HERE = Path(__file__).resolve().parent
 
-app, service = FastAPI(title="KanduWatch LK"), Service()
+app, service = FastAPI(title="Colluvia"), Service()
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 
 
@@ -59,6 +59,16 @@ def explain(day: str, division: str):
     return answer(day, division)
 
 
+@app.get("/api/rain-grid")
+def rain_grid(day: str, division: str):
+    """How the chance changes with rain today and rain forecast for tomorrow."""
+    check(day, division)
+    try:
+        return service.rain_grid(day, division)
+    except LookupError as e:
+        raise HTTPException(409, str(e))
+
+
 @app.post("/api/predict")
 def predict(q: Question):
     """What if: the user sets today's level, today's rain and tomorrow's forecast."""
@@ -79,5 +89,5 @@ app.mount("/", StaticFiles(directory=HERE / "web", html=True), name="web")
 if __name__ == "__main__":
     service.year()
     threading.Timer(1.2, lambda: webbrowser.open("http://localhost:8000")).start()
-    print("KanduWatch is running at http://localhost:8000   (Ctrl + C to stop)")
+    print("Colluvia is running at http://localhost:8000   (Ctrl + C to stop)")
     uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning")

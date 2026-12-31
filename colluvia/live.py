@@ -4,8 +4,8 @@ import time
 import pandas as pd
 import requests
 
-from kanduwatch.common import DATA, ROOT
-from kanduwatch.tables import warning_table
+from colluvia.common import DATA, ROOT
+from colluvia.tables import warning_table
 
 
 def live_warnings(tables, today, max_pages=8):

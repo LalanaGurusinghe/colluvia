@@ -5,16 +5,13 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from kanduwatch.common import LEVELS, RESULTS, Ensemble, chance_up, load_panel
-from kanduwatch.features import build_features
-from kanduwatch.tables import load_tables
+from colluvia.common import LEVELS, RESULTS, Ensemble, chance_up, load_panel
+from colluvia.explain import GROUPS, Explainer, ordinary_days
+from colluvia.features import build_features
+from colluvia.tables import load_tables
 
 WINDOW = 400                       # days of history, so the longest-running features are exact
-GROUPS = {"Today's warning and its recent history": ["level_today", "level_lag1", "level_lag2", "level_lag3", "warn_days_7", "warn_days_30", "max_level_7", "days_in_warning"],
-          "Warnings in other divisions": ["district_mean_level", "national_mean_level", "national_change", "bulletin_today"],
-          "Rain that has already fallen": ["rain_1d", "rain_2d", "rain_3d", "rain_7d", "rain_15d", "rain_30d", "rain_yesterday", "rain_max_hour", "wetness", "district_rain", "national_rain"],
-          "Rain forecast for tomorrow": ["fc_rain_tomorrow", "fc_max_hour_tomorrow", "fc_district_rain", "fc_national_rain"],
-          "Time of year": ["doy_sin", "doy_cos"]}
+GRID = [0, 5, 10, 20, 35, 50, 75, 100, 150]     # mm, for the rain grid
 
 
 def nice(s):
@@ -28,8 +25,7 @@ def whole(a, scale=1):
 class Service:
     def __init__(self):
         self.model, self.tables, self.live = Ensemble(), load_tables(), None
-        panel, features = load_panel()
-        self.typical = panel[features].median()
+        self.explainer = Explainer(self.model, ordinary_days(load_panel()[0], self.model.features))
         self.keep = self.tables["keep"]
 
     # ---- the whole test year, worked out once -------------------------------------------------
@@ -47,7 +43,7 @@ class Service:
             up=whole(cube("p_up").ravel(), 1000), p=[whole(cube(f"p{i}").ravel(), 1000) for i in range(4)],
             today=whole(cube("level_today").ravel()), next=whole(cube("level_tomorrow").ravel()),
             rain=whole(t["rain"].loc[days, self.keep].values.ravel()), forecast=whole(t["fc"].reindex(nxt)[self.keep].values.ravel()),
-            metrics=json.loads((RESULTS / "metrics.json").read_text()))
+            metrics=json.loads((RESULTS / "metrics.json").read_text()), xai=json.loads((RESULTS / "xai.json").read_text()))
 
     # ---- one division: reasons and what-if ----------------------------------------------------
     def source(self, day):
@@ -75,22 +71,50 @@ class Service:
         return build_features(W, b, rain, peak, fc.reindex(span), fcp.reindex(span), t["geo"], last_day_only=True, only=[division])
 
     def explain(self, day, division, change=None):
-        """Chances for one division, and how far the chance moves when a group of inputs is set to its everyday value."""
+        """One forecast with everything behind it: each model's answer, the reasons, and the last 30 days."""
         x = self.row(day, division, change)
-        rows = [x]
-        for cols in GROUPS.values():
-            z = x.copy()
-            z[cols] = self.typical[cols].values
-            rows.append(z)
-        p, level = self.model.predict_proba(pd.concat(rows)), int(x.level_today.iloc[0])
-        up = chance_up(p, [level] * len(rows))
-        return dict(level=level, p=[round(float(v), 4) for v in p[0]], up=round(float(up[0]), 4),
-                    rain=round(float(x.rain_1d.iloc[0]), 1), forecast=round(float(np.nan_to_num(x.fc_rain_tomorrow.iloc[0])), 1),
-                    reasons=[dict(name=n, points=round(float(up[0] - u) * 100, 1)) for n, u in zip(GROUPS, up[1:])] if level < 3 else [])
+        level, each = int(x.level_today.iloc[0]), self.model.each(x)
+        p = np.mean([q[0] for q in each.values()], 0)
+        up = lambda q: round(float(q[level + 1:].sum()), 4)
+        base, parts = self.explainer.by_group(x[self.model.features].values) if level < 3 else (0, [])      # Red can't go up
+        t, d = self.source(day)
+        last = pd.date_range(d - pd.Timedelta(days=29), d)
+        rain, levels = t["rain"][division].reindex(last), t["W"][division].reindex(last)
+        today, forecast = (round(float(np.nan_to_num(x[c].iloc[0])), 1) for c in ("rain_1d", "fc_rain_tomorrow"))
+        return dict(level=level, p=[round(float(v), 4) for v in p], up=up(p), rain=today, forecast=forecast, base=round(float(base), 4),
+                    reasons=[dict(name=n, points=round(float(v) * 100, 1), fact=f) for n, v, f in zip(GROUPS, parts, self.facts(x.iloc[0], t["W"].loc[d], division, forecast))],
+                    models=[dict(name=n, up=up(q[0]), p=[round(float(v), 4) for v in q[0]]) for n, q in each.items()],
+                    history=dict(rain=whole([*rain[:-1], today]), level=whole([*levels[:-1], level])))
+
+    @staticmethod
+    def facts(x, W, division, forecast):
+        """The values behind each group of inputs, in words."""
+        others = int((W.drop(division) > 0).sum())
+        return [f"{LEVELS[int(x.level_today)] if x.level_today else 'No warning'} today, {int(x.warn_days_30)} warning day{'s' * (int(x.warn_days_30) != 1)} in the last 30",
+                f"{others or 'None'} of the other {len(W) - 1} divisions under a warning today",
+                f"{x.rain_1d:.0f} mm today, {x.rain_3d:.0f} mm in 3 days, {x.rain_30d:.0f} mm in 30 days",
+                "No forecast stored for this day" if np.isnan(x.fc_rain_tomorrow) else f"{forecast:.0f} mm",
+                f"{nice(division.split('|')[1])}, {(W.name + pd.Timedelta(days=1)):%B}"]
+
+    def rain_grid(self, day, division):
+        """The chance of going up for every mix of rain today and rain forecast for tomorrow, with all else as it was."""
+        level = int(self.source(day)[0]["W"].loc[self.source(day)[1], division])
+        now = self.explain(day, division)
+        first = [self.row(day, division, dict(level=level, rain=r, forecast=now["forecast"])) for r in GRID]
+        second = [self.row(day, division, dict(level=level, rain=now["rain"], forecast=f)) for f in GRID]
+        fc, rows = [c for c in self.model.features if c.startswith("fc_")], []
+        for f in second:                                               # rain that fell and rain forecast feed separate inputs, so they can be combined
+            for r in first:
+                x = r.copy()
+                x[fc] = f[fc].values
+                rows.append(x)
+        x = pd.concat(rows)
+        up = chance_up(self.model.predict_proba(x), x.level_today).reshape(len(GRID), len(GRID))
+        return dict(mm=GRID, up=[whole(r, 1000) for r in up], level=level, rain=now["rain"], forecast=now["forecast"], now=now["up"])
 
     # ---- live ---------------------------------------------------------------------------------
     def load_live(self):
-        from kanduwatch.live import live_rain, live_warnings
+        from colluvia.live import live_rain, live_warnings
         now = pd.Timestamp.now("Asia/Colombo").tz_localize(None)
         if self.live and now - self.live["loaded"] < pd.Timedelta(minutes=60):
             return self.live["answer"]

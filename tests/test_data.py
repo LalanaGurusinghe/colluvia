@@ -1,7 +1,7 @@
 """The published dataset."""
 import pandas as pd
 
-from kanduwatch.common import DATA, load_panel
+from colluvia.common import DATA, load_panel
 
 
 def test_counts_match_the_news():

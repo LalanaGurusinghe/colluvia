@@ -1,7 +1,7 @@
 """Step 5. Build the model table: one row per DS division per day, with tomorrow's level as the target."""
-from kanduwatch.common import DATA
-from kanduwatch.features import build_features
-from kanduwatch.tables import load_tables
+from colluvia.common import DATA
+from colluvia.features import build_features
+from colluvia.tables import load_tables
 
 if __name__ == "__main__":
     t = load_tables()

@@ -5,7 +5,7 @@ RATNAPURA = "RATNAPURA|RATNAPURA"
 
 
 def test_page_and_files_load(client):
-    for path in ("/", "/css/style.css", "/js/main.js", "/js/scene.js", "/js/land.js", "/js/weather.js", "/vendor/three.module.js", "/data/terrain.bin"):
+    for path in ("/", "/css/style.css", "/js/main.js", "/js/util.js", "/js/charts.js", "/js/sections.js", "/js/scene.js", "/js/land.js", "/js/weather.js", "/vendor/three.module.js", "/data/terrain.bin"):
         assert client.get(path).status_code == 200, path
     assert client.get("/../app.py").status_code == 404
 
@@ -33,3 +33,19 @@ def test_what_if_less_rain_lowers_the_chance(client):
 def test_wrong_input_is_refused(client, change, code):
     q = dict(day="2026-10-22", division=RATNAPURA, level=0, rain=10, forecast=10)
     assert client.post("/api/predict", json=dict(q, **change)).status_code == code
+
+
+@pytest.mark.parametrize("day, division", [("2026-10-22", RATNAPURA), ("2026-01-01", RATNAPURA), ("2026-05-14", "NUWARA ELIYA|WALAPANE")])
+def test_reasons_add_up_to_the_forecast(client, day, division):
+    r = client.get("/api/explain", params=dict(day=day, division=division)).json()
+    assert r["base"] * 100 + sum(x["points"] for x in r["reasons"]) == pytest.approx(r["up"] * 100, abs=0.3)
+    assert sum(m["up"] for m in r["models"]) / 3 == pytest.approx(r["up"], abs=0.001)
+    assert len(r["history"]["rain"]) == len(r["history"]["level"]) == 30
+
+
+def test_rain_grid_matches_what_if(client):
+    q = dict(day="2026-10-22", division=RATNAPURA)
+    g = client.get("/api/rain-grid", params=q).json()
+    one = client.post("/api/predict", json=dict(q, level=g["level"], rain=g["mm"][2], forecast=g["mm"][6])).json()
+    assert g["up"][6][2] / 1000 == pytest.approx(one["up"], abs=0.001)
+    assert client.get("/api/rain-grid", params=dict(q, division="NOWHERE")).status_code == 404

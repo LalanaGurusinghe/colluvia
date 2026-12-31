@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from kanduwatch.tables import load_tables
+from colluvia.tables import load_tables
 
 
 @pytest.fixture(scope="session")

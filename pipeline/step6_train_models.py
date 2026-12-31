@@ -24,7 +24,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 
-from kanduwatch.common import MODELS, RESULTS, chance_up, load_panel, meta_inputs, scores
+from colluvia.common import MODELS, RESULTS, chance_up, load_panel, meta_inputs, scores
 
 warnings.filterwarnings("ignore")
 optuna.logging.set_verbosity(optuna.logging.WARNING)
