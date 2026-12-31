@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KanduWatch: will the landslide warning go up tomorrow?</title>
+<title>Colluvia: will the landslide warning go up tomorrow?</title>
 <meta name="description" content="Forecasts of the official landslide warning level for 108 Sri Lankan divisions, one day ahead.">
 <meta name="theme-color" content="#dfe8e6">
 <meta name="color-scheme" content="light dark">
-<script>document.documentElement.dataset.theme=(()=>{let t;try{t=localStorage.kwTheme}catch{}return t==="day"||t==="night"?t:matchMedia("(prefers-color-scheme: dark)").matches?"night":"day"})()</script>
+<script>document.documentElement.dataset.theme=(()=>{let t;try{t=localStorage.colluviaTheme}catch{}return t==="day"||t==="night"?t:matchMedia("(prefers-color-scheme: dark)").matches?"night":"day"})()</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/anek-latin-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
@@ -19,13 +19,15 @@
 <a class="skip" href="#panel">Skip to the forecast</a>
 
 <header class="top glass">
-  <a class="brand" href="#top" aria-label="KanduWatch, back to the map"><span lang="si" aria-hidden="true">කඳු</span>KanduWatch</a>
-  <nav aria-label="Page sections">
-    <a href="#top">Map</a><a href="#results">How good is it?</a><a href="#method">How it works</a>
+  <a class="brand" href="#top" aria-label="Colluvia, back to the map"><img src="icon.svg" width="34" height="34" alt="">Colluvia</a>
+  <nav class="sections" aria-label="Page sections">
+    <a href="#top">Map</a><a href="#why">Why?</a><a href="#results">How good is it?</a><a href="#method">How it works</a>
   </nav>
   <p class="safety"><span class="long">Student project. </span>Follow NBRO and DMC. In danger, call <a href="tel:117">117</a>.</p>
   <button id="look" class="icon" aria-label="Switch to night"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/></g></svg></button>
   <button id="gear" class="icon" popovertarget="settings" aria-label="Picture settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+  <button id="more" class="icon" popovertarget="menu" aria-label="Page sections"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <nav id="menu" popover class="glass sections" aria-label="Page sections"><a href="#top">Map</a><a href="#why">Why?</a><a href="#results">How good is it?</a><a href="#method">How it works</a></nav>
   <div id="settings" popover class="glass" role="dialog" aria-label="Picture settings">
     <label for="quality">Picture quality</label>
     <select id="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="medium">Medium</option><option value="light">Light, for slow computers</option></select>
@@ -67,9 +69,9 @@
         <div id="split" class="split" aria-hidden="true"></div>
         <ul id="legend" class="legend"></ul>
 
-        <h2 id="why-title">What moves the chance of going up</h2>
-        <ul id="why" class="why"></ul>
-        <p class="note" id="why-note">Points added or removed compared with an everyday value. They overlap, so they don't add up.</p>
+        <h2 id="why-title">Why this chance</h2>
+        <ol id="why-list" class="waterfall small"></ol>
+        <p class="note" id="why-note">The bars add up. <a href="#why">See the full explanation</a></p>
       </div>
     </div>
 
@@ -116,40 +118,137 @@
     <p id="status" class="status" role="status" hidden></p>
   </section>
 
+  <section id="why" class="sheet">
+    <div class="head">
+      <div><h2 id="why-head">Why it says that</h2><p class="lead" id="why-lead"></p></div>
+      <label class="picker">Division<select class="pick"></select></label>
+    </div>
+    <div id="why-charts">
+      <ol id="waterfall" class="waterfall"></ol>
+      <p class="note">Measured with Shapley values, a fair way to share a result between the things that caused it. All 32 mixes of the five groups are tried on the full model.</p>
+
+      <div class="pair wide-left">
+        <article>
+          <h3>What if the rain had been different?</h3>
+          <p id="grid-text">Working out 81 kinds of weather.</p>
+          <div class="scroll" tabindex="0" role="group" aria-label="Rain table">
+            <p class="axis-x" aria-hidden="true">Rain today, mm</p>
+            <p class="axis-y" aria-hidden="true">Rain forecast for tomorrow, mm</p>
+            <table id="rain-grid" class="heat"><caption class="sr">Chance in percent that the warning goes up. Columns are rain today and rows are rain forecast for tomorrow, both in millimetres.</caption><thead></thead><tbody></tbody></table>
+          </div>
+          <p class="note" id="grid-note"></p>
+        </article>
+        <article>
+          <h3>Do the three models agree?</h3>
+          <p id="agree-text"></p>
+          <ul id="agree" class="agree"></ul>
+          <p class="note">Colluvia averages three models that learn in different ways. A wide gap means the forecast is less certain.</p>
+        </article>
+      </div>
+    </div>
+
+    <h3>What matters most over the whole year</h3>
+    <p>Each dot is one of 400 forecasts from 2026, half of them with a raised chance. Dots to the right raised the chance and dots to the left lowered it. The number is the average push, in points. For example, a division that is already under a warning is less likely to go up again.</p>
+    <div class="swarm-key" aria-hidden="true"><span>Low value</span><i></i><span>High value</span></div>
+    <div class="swarm"><ol id="swarm"></ol><canvas id="swarm-dots" data-hover aria-hidden="true"></canvas></div>
+    <p class="note axis-note">Points added to the chance</p>
+    <details><summary>Show as a table</summary><table id="swarm-table" class="plain-table"><thead><tr><th scope="col">Input</th><th scope="col">Average push</th><th scope="col">Lowest</th><th scope="col">Highest</th></tr></thead><tbody></tbody></table></details>
+    <p class="aside">These charts explain how the model thinks. They don't prove what causes a landslide, or a warning.</p>
+  </section>
+
   <section id="results" class="sheet">
     <h2>It's a good guide, not an alarm</h2>
-    <p class="lead">The model learned from 2020 to 2025 and was then tested on 2026.</p>
-    <div class="dots-row">
+    <p class="lead">The model learned from 2020 to 2025. It was then tested on 38,880 forecasts from 2026 that it had never seen.</p>
+
+    <h3>Choose when to raise the alarm</h3>
+    <p>A low alert level catches more warnings but gives more false alarms. Move the slider to see both change.</p>
+    <div class="alert">
+      <label for="alert">Alert when the chance is at least <output id="alert-out" for="alert"></output></label>
+      <input type="range" id="alert" class="slide" min="0" step="1">
+      <p class="note" id="alert-name" aria-live="polite"></p>
+    </div>
+    <div class="trio">
       <figure><div id="dots-caught" class="dots" role="img"></div><figcaption id="cap-caught"></figcaption></figure>
       <figure><div id="dots-right" class="dots" role="img"></div><figcaption id="cap-right"></figcaption></figure>
+      <div id="curve" class="plot"></div>
     </div>
-    <h3>Compared with simpler methods</h3>
-    <p>The score is average precision for "the warning goes up tomorrow". Higher is better.</p>
+
+    <div class="pair">
+      <article>
+        <h3>Can you trust the percentages?</h3>
+        <p>Mostly. The order is right: a higher chance always meant more real rises. Below 30% it says a little too much, and above 30% too little.</p>
+        <div id="calibration" class="plot"></div>
+        <details><summary>Show as a table</summary><table id="bins" class="plain-table"><thead><tr><th scope="col">Chance</th><th scope="col">Forecasts</th><th scope="col">Said</th><th scope="col">Went up</th></tr></thead><tbody></tbody></table></details>
+      </article>
+      <article>
+        <h3>Which levels get mixed up?</h3>
+        <p>Each row adds up to 100%. It gets Red right half of the time. When it misses a warning, it most often says there will be none.</p>
+        <p class="axis-x mix" aria-hidden="true">Forecast for tomorrow</p>
+        <table id="mixups" class="heat"><caption class="sr">Rows are the real level tomorrow and columns are the forecast level.</caption><thead></thead><tbody></tbody></table>
+        <p class="note">Rows: what the level really was.</p>
+      </article>
+    </div>
+
+    <div class="score-head"><h3>Compared with other methods</h3>
+      <div id="score-by" class="switch" role="group" aria-label="Score for"><button type="button" data-key="ap_up" aria-pressed="true">Warning goes up</button><button type="button" data-key="ap_amber" aria-pressed="false">Amber or Red tomorrow</button></div></div>
+    <p>The score is average precision. It rewards putting the real events at the top of the list, and 1 is perfect.</p>
     <table id="scores"><thead><tr><th scope="col">Method</th><th scope="col">Score on 2026</th></tr></thead><tbody></tbody></table>
+    <p class="note" id="score-text"></p>
   </section>
 
   <section id="method" class="sheet">
-    <h2>How a forecast is made</h2>
+    <div class="head">
+      <div><h2>From a PDF to a percentage</h2><p class="lead" id="how-lead"></p></div>
+      <label class="picker">Division<select class="pick"></select></label>
+    </div>
     <ol class="steps">
-      <li><h3>Read the bulletins</h3><p>NBRO's landslide bulletins are collected from the Disaster Management Centre website, and the table in each PDF is read.</p></li>
-      <li><h3>Add the rain</h3><p>Each division gets its rain over the last 30 days and the forecast for tomorrow.</p></li>
-      <li><h3>Ask three models</h3><p>LightGBM, CatBoost and Extra Trees each give a chance for every warning level.</p></li>
-      <li><h3>Average them</h3><p>The chance of going up is the total for the levels above today's.</p></li>
+      <li><div><h3>Collect the warnings and the rain</h3><p>NBRO's landslide bulletins come from the Disaster Management Centre website, and the table in each PDF is read. Open-Meteo gives the rain that fell and the forecast for tomorrow.</p></div><div id="thirty" class="plot"></div></li>
+      <li><div><h3>Turn them into 31 numbers</h3><p>The model never sees the PDF. It sees numbers that anyone could have known that evening.</p></div>
+        <dl class="inputs"><div><dt>8</dt><dd>Today's warning and its recent history</dd></div><div><dt>4</dt><dd>Warnings in other divisions</dd></div><div><dt>11</dt><dd>Rain that has already fallen</dd></div><div><dt>4</dt><dd>Rain forecast for tomorrow</dd></div><div><dt>4</dt><dd>Place and time of year</dd></div></dl></li>
+      <li><div><h3>Ask three models, then average</h3><p>LightGBM, CatBoost and Extra Trees each give a chance for every level.</p><p id="sum-text"></p></div>
+        <div><ul id="votes" class="votes"></ul><ul class="legend row"><li><i class="l0"></i>None</li><li><i class="l1"></i>Yellow</li><li><i class="l2"></i>Amber</li><li><i class="l3"></i>Red</li></ul></div></li>
     </ol>
-    <h3>What it can't tell you</h3>
-    <ul class="limits">
-      <li>It forecasts the official warning, not whether a slope will fail.</li>
-      <li>A day without a bulletin is treated as no warning, even if one was never uploaded.</li>
-      <li>Rain is modelled on a grid of about 9 km, so very local storms are missed.</li>
-      <li>In today's forecast, today's rain includes predicted rain for the hours still to come.</li>
-    </ul>
+
+    <h3>It was never tested on its own past</h3>
+    <p>Days next to each other look alike, so a random split would leak the answer. Every check here uses only earlier years to learn from.</p>
+    <table class="split-table"><caption class="sr">Which years each round learned from and was scored on</caption>
+      <thead><tr><td></td><th scope="col">2020</th><th scope="col">2021</th><th scope="col">2022</th><th scope="col">2023</th><th scope="col">2024</th><th scope="col">2025</th><th scope="col">2026</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Tuning 1</th><td class="learn" colspan="3">Learn</td><td class="check">Check</td><td></td><td></td><td></td></tr>
+        <tr><th scope="row">Tuning 2</th><td class="learn" colspan="4">Learn</td><td class="check">Check</td><td></td><td></td></tr>
+        <tr><th scope="row">Tuning 3</th><td class="learn" colspan="5">Learn</td><td class="check">Check</td><td></td></tr>
+        <tr><th scope="row">Final test</th><td class="learn" colspan="6">Learn</td><td class="check final">Test</td></tr>
+      </tbody></table>
+
+    <div class="pair">
+      <article>
+        <h3>The model in short</h3>
+        <dl class="facts">
+          <div><dt>Predicts</dt><dd>Tomorrow's official landslide warning level for each of 108 divisions</dd></div>
+          <div><dt>Learned from</dt><dd>233,604 division-days, 2020 to 2025</dd></div>
+          <div><dt>Models</dt><dd>LightGBM, CatBoost and Extra Trees, averaged (soft voting)</dd></div>
+          <div><dt>Tuned with</dt><dd>Optuna: 25, 10 and 10 trials</dd></div>
+          <div><dt>Explained with</dt><dd>Shapley values on the averaged model</dd></div>
+          <div><dt>Runs on</dt><dd>Your own computer, with FastAPI and Three.js</dd></div>
+        </dl>
+      </article>
+      <article>
+        <h3>What it can't tell you</h3>
+        <ul class="limits">
+          <li>It forecasts the official warning, not whether a slope will fail.</li>
+          <li>A day without a bulletin is treated as no warning, even if one was never uploaded.</li>
+          <li>Rain is modelled on a grid of about 9 km, so very local storms are missed.</li>
+          <li>In today's forecast, today's rain includes predicted rain for the hours still to come.</li>
+        </ul>
+      </article>
+    </div>
   </section>
 </main>
 
 <footer class="foot">
-  <p>Made by Lalana Gurusinghe for CM4371, University of Moratuwa. <a href="https://github.com/LalanaGurusinghe/kanduwatch-lk">Code and data on GitHub</a></p>
+  <p>Made by Lalana Gurusinghe for CM4371, University of Moratuwa. <a href="https://github.com/LalanaGurusinghe/colluvia">Code and data on GitHub</a></p>
   <p>Warnings: NBRO, published by the <a href="https://www.dmc.gov.lk">Disaster Management Centre</a>. Rain: <a href="https://open-meteo.com">Open-Meteo</a>, CC BY 4.0. Terrain: NASA SRTM, from Terrain Tiles on AWS. Boundaries: Irrigation Department.</p>
 </footer>
-<noscript><p class="status">KanduWatch needs JavaScript. Turn it on and reload the page.</p></noscript>
+<noscript><p class="status">Colluvia needs JavaScript. Turn it on and reload the page.</p></noscript>
 </body>
 </html>

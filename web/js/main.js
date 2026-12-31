@@ -1,12 +1,9 @@
 import { createScene } from './scene.js';
+import { $, make, css, store, say, DATE, SHORT, asDate, after, ask } from './util.js';
+import { waterfall } from './charts.js';
+import { startSections, follow, redraw } from './sections.js';
 
-const $ = id => document.getElementById(id), make = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const say = v => v >= 0.995 ? 'over 99%' : v >= 0.01 ? Math.round(v * 100) + '%' : v > 0 ? '<1%' : '0%';
-const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }), SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-const asDate = s => new Date(s + 'T00:00:00Z'), after = s => new Date(asDate(s).getTime() + 864e5);
-
-const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), store = { get(k) { try { return localStorage[k]; } catch { return null; } }, set(k, v) { try { localStorage[k] = v; } catch { /* private window */ } } };
 let Y, N, D, scene, live = null, playing = null, asked = 0, real = null;
 const state = { i: 0, d: 0, live: false, whatif: false };
 
@@ -23,14 +20,6 @@ function notice(text, ms) {
   if (text && ms) notice.t = setTimeout(() => { s.hidden = true; }, ms);
 }
 
-async function ask(url, body) {
-  let r;
-  try { r = await fetch(url, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
-  catch { throw new Error('KanduWatch has stopped running. Start it again with "python app.py", then reload this page.'); }
-  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(typeof j.detail === 'string' ? j.detail : 'The forecast could not be worked out. Reload the page and try again.'); }
-  return r.json();
-}
-
 // ---- panel --------------------------------------------------------------------------------------
 function showAnswer(level, up, p) {
   const c = $('chance'), next = SHORT.format(after(D.day));
@@ -44,15 +33,9 @@ function showAnswer(level, up, p) {
   $('outcome').textContent = next1 == null ? '' : next1 > level ? `What happened: the warning went up to ${names[next1]}.` : next1 < level ? `What happened: it went down to ${next1 ? names[next1] : 'no warning'}.` : `What happened: it stayed at ${next1 ? names[next1] : 'no warning'}.`;
 }
 
-function showWhy(list) {
-  const box = $('why');
-  $('why-title').hidden = $('why-note').hidden = !list.length;
-  box.replaceChildren(...[...list].sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).map((r, _, all) => {
-    const li = make('li'), bar = make('div', 'bar'), i = make('i', r.points < 0 ? 'less' : '');
-    i.style.transform = `scaleX(${Math.abs(r.points) / Math.max(5, Math.abs(all[0].points))})`;
-    bar.append(i); li.append(make('span', '', r.name), make('b', '', (r.points > 0 ? '+' : r.points < 0 ? '\u2212' : '') + Math.abs(r.points)), bar);
-    return li;
-  }));
+function showWhy(r) {
+  $('why-title').hidden = $('why-note').hidden = !r?.reasons.length;
+  if (r?.reasons.length) waterfall($('why-list'), r); else $('why-list').replaceChildren();
 }
 
 async function explain() {
@@ -62,8 +45,9 @@ async function explain() {
     if (me !== asked) return;
     real = r;
     setForm(r);
-    showAnswer(r.level, r.up, r.p); showWhy(r.reasons);
-  } catch (e) { if (me === asked) notice(e.message); }
+    showAnswer(r.level, r.up, r.p); showWhy(r);
+    follow(r, D, Y.divisions[state.i], state.live);
+  } catch (e) { if (me === asked) { notice(e.message); $('why-lead').textContent = e.message; } }
 }
 
 let wait;
@@ -76,7 +60,7 @@ function guess() {
     try {
       const r = await ask('/api/predict', { day: state.live ? 'live' : D.day, division: Y.divisions[state.i].id, level, rain, forecast });
       if (me !== asked) return;
-      showAnswer(r.level, r.up, r.p); showWhy(r.reasons);
+      showAnswer(r.level, r.up, r.p); showWhy(r);
       const place = Y.divisions[state.i].district, up = [...D.up], today = [...D.today];
       up[state.i] = r.up; today[state.i] = level;
       scene?.setDay({ up, today, next: null, rain: D.rain.map((v, k) => Y.divisions[k].district === place ? rain : v) });
@@ -91,7 +75,7 @@ function tab(whatif) {
   for (const [id, on] of [['tab-forecast', !whatif], ['tab-whatif', whatif]]) { $(id).setAttribute('aria-selected', on); $(id).tabIndex = on ? 0 : -1; }
   $('view').setAttribute('aria-labelledby', whatif ? 'tab-whatif' : 'tab-forecast');
   $('whatif').hidden = !whatif;
-  if (real) { setForm(real); showAnswer(real.level, real.up, real.p); showWhy(real.reasons); }
+  if (real) { setForm(real); showAnswer(real.level, real.up, real.p); showWhy(real); }
   if (whatif) stop();
   scene?.setDay(D);
 }
@@ -141,7 +125,7 @@ function play() {
   state.live = false;
   if (state.d >= Y.days.length - 1) state.d = 0;
   scene?.spin(true); $('play').setAttribute('aria-pressed', true); $('play').setAttribute('aria-label', 'Pause');
-  $('why').replaceChildren(); showWhy([]);
+  showWhy();
   playing = setInterval(() => { if (state.d >= Y.days.length - 1) { stop(); showDay(); return; } state.d++; showDay(true); }, 260);
 }
 
@@ -156,24 +140,11 @@ async function goLive() {
   b.removeAttribute('aria-busy'); b.textContent = 'Get today\'s forecast';
 }
 
-// ---- results section --------------------------------------------------------------------------------
-function results(m) {
-  const h = m.flags.High, dots = (id, n, label) => { const box = $(id); box.setAttribute('aria-label', label); box.replaceChildren(...Array.from({ length: 100 }, (_, k) => make('i', k < n ? 'on' : ''))); };
-  const caught = Math.round(h.recall * 100), right = Math.round(h.precision * 100);
-  dots('dots-caught', caught, `${caught} of 100 dots filled`); dots('dots-right', right, `${right} of 100 dots filled`);
-  const cap = (id, big, txt) => $(id).replaceChildren(make('strong', '', big), txt);
-  cap('cap-caught', `${caught} in 100 caught`, 'When a warning really went up, this many had a high chance the day before.');
-  cap('cap-right', `${right} in 100 right`, 'When the chance was high, this many really went up. The rest were false alarms.');
-  const show = { 'Soft voting': 'KanduWatch (three models averaged)', 'Logistic regression': 'Logistic regression', 'Decision tree': 'Decision tree', 'Same as today': 'Assume nothing changes' }, top = m.table['Soft voting'].ap_up;
-  $('scores').tBodies[0].replaceChildren(...Object.entries(show).map(([k, name]) => {
-    const v = m.table[k].ap_up, tr = make('tr', k === 'Soft voting' ? 'ours' : ''), th = make('th', '', name), td = make('td'), d = make('div'), i = make('i');
-    th.scope = 'row'; i.style.width = `${v / top * 78}%`; d.append(i, v.toFixed(3)); td.append(d); tr.append(th, td); return tr;
-  }));
-}
-
 // ---- start ------------------------------------------------------------------------------------------
 async function start() {
-  Y = await ask('/api/year'); N = Y.divisions.length;
+  Y = await ask('/api/year');
+  if (!Y.xai) throw new Error('The page is newer than the app that is running. In the terminal, press Ctrl + C, run "python app.py" again, then reload this page.');
+  N = Y.divisions.length;
   const n = Y.days.length;
   mean = Array.from({ length: n }, (_, k) => { let s = 0; for (let i = 0; i < N; i++) s += Y.up[k * N + i]; return s / N; });
   rose = Array.from({ length: n }, (_, k) => { let s = 0; for (let i = 0; i < N; i++) s += Y.next[k * N + i] > Y.today[k * N + i]; return s; });
@@ -184,9 +155,11 @@ async function start() {
   $('day').max = n - 1;
   const h = new URLSearchParams(location.hash.slice(1)), at = Y.divisions.findIndex(d => d.id === (h.get('division') || 'RATNAPURA|RATNAPURA')), dd = Y.days.indexOf(h.get('day') || '2026-10-22');
   state.i = Math.max(0, at); state.d = Math.max(0, dd); $('division').value = state.i;
-  results(Y.metrics); months(); showDay();
+  const below = startSections(Y, i => pick(i)), jump = ['why', 'results', 'method'].find(id => location.hash === '#' + id);
+  if (jump) below.all();                                         // opened with a link to a section: draw it all first, so it doesn't move
+  months(); showDay();
 
-  const quality = new URLSearchParams(location.search).get('picture') || store.get('kwPicture') || 'auto', night = () => document.documentElement.dataset.theme === 'night';
+  const quality = new URLSearchParams(location.search).get('picture') || store.get('colluviaPicture') || 'auto', night = () => document.documentElement.dataset.theme === 'night';
   const lookButton = () => $('look').setAttribute('aria-label', night() ? 'Switch to day' : 'Switch to night');
   lookButton(); $('quality').value = quality;
   const onTier = t => { document.documentElement.classList.toggle('plainer', t === 'light'); $('quality-now').textContent = `Now showing: ${t}. Automatic lowers the quality if the map runs slowly.`; };
@@ -198,14 +171,15 @@ async function start() {
     };
     fit(); addEventListener('resize', fit);
     scene.select(state.i, false); scene.setDay(D);
-    window.kandu = scene;
-  } catch (e) { console.error(e); notice('The 3D map could not start in this browser. The forecast, timeline and ranking still work.'); $('motion').hidden = $('gear').hidden = document.querySelector('.cam').hidden = true; document.documentElement.classList.add('plainer'); }
+    window.colluvia = scene;
+  } catch (e) { console.error(e); notice('The 3D map could not start in this browser. The forecast, timeline and ranking still work.', 12000); $('motion').hidden = $('gear').hidden = document.querySelector('.cam').hidden = true; document.documentElement.classList.add('plainer'); addEventListener('resize', () => { months(); drawBars(); }); }
   $('boot').hidden = true;
+  if (jump) setTimeout(below.go, 900, jump);
   const weather = on => { $('motion').setAttribute('aria-pressed', !on); $('motion').textContent = on ? 'Hide the weather' : 'Show the weather'; scene.showWeather(on); };
   if (reduced && scene) weather(false);
 
-  $('look').onclick = () => { const t = night() ? 'day' : 'night'; document.documentElement.dataset.theme = t; store.set('kwTheme', t); lookButton(); scene?.setLook(t); drawBars(); };
-  $('quality').onchange = e => { store.set('kwPicture', e.target.value); scene.setGraphics(e.target.value); };
+  $('look').onclick = () => { const t = night() ? 'day' : 'night'; document.documentElement.dataset.theme = t; store.set('colluviaTheme', t); lookButton(); scene?.setLook(t); drawBars(); redraw(); };
+  $('quality').onchange = e => { store.set('colluviaPicture', e.target.value); scene.setGraphics(e.target.value); };
   document.querySelector('.cam').onclick = e => { const b = e.target.closest('button'); if (b) scene?.camera(b.dataset.cam); };
   $('division').onchange = e => pick(+e.target.value);
   $('rank').onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i); };
@@ -219,4 +193,4 @@ async function start() {
   $('whatif').onsubmit = e => e.preventDefault();
   $('whatif').onreset = e => { e.preventDefault(); tab(true); };
 }
-start().catch(e => { console.error(e); notice(e.message); });
+start().catch(e => { console.error(e); $('boot').hidden = true; notice(e.message); $('why-lead').textContent = e.message; $('why-charts').hidden = true; });
