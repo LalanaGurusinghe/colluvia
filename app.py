@@ -80,8 +80,12 @@ def predict(q: Question):
 def live():
     try:
         return service.load_live()
-    except (requests.RequestException, RuntimeError):
-        raise HTTPException(503, "The bulletin or rain service could not be reached. Check your internet connection and try again.")
+    except RuntimeError as e:
+        print("Live forecast failed:", e, flush=True)
+        raise HTTPException(503, "The Disaster Management Centre website did not answer, so today's bulletins could not be read. Try again later. The 2026 forecasts still work.")
+    except requests.RequestException as e:
+        print("Live forecast failed: Open-Meteo:", getattr(e.response, "status_code", None) or type(e).__name__, flush=True)
+        raise HTTPException(503, "The rain service (Open-Meteo) did not answer. It limits how often one address can ask. Try again later. The 2026 forecasts still work.")
 
 
 app.mount("/", StaticFiles(directory=HERE / "web", html=True), name="web")

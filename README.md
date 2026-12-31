@@ -1,6 +1,6 @@
 # <img src="web/icon.svg" width="40" alt=""> Colluvia
 
-**Will the official landslide warning for a Sri Lankan division go up tomorrow?**
+**Will the official landslide warning for a Sri Lankan division go up tomorrow?** [Open the live app](https://colluvia.onrender.com)
 
 Colluvia learns from seven years of official landslide bulletins and rainfall. For each of 108 Divisional Secretariat (DS) divisions, it gives the chance of every warning level for the next day: none, Yellow, Amber or Red. The forecasts are shown on an interactive 3D map of the hill country.
 
@@ -16,6 +16,7 @@ Individual project for CM4371 Machine Learning and Pattern Recognition, Universi
 ## Contents
 
 - [Quick start](#quick-start)
+- [Live app](#live-app)
 - [What the app does](#what-the-app-does)
 - [Dataset](#dataset)
 - [Model and results](#model-and-results)
@@ -44,7 +45,24 @@ The app opens at **http://localhost:8000**. Press `Ctrl + C` in the terminal to 
 
 If Ubuntu says that `venv` is missing, run `sudo apt install python3-venv` first.
 
-**Deployment:** local. All of 2026 works without internet. Only "Get today's forecast" needs a connection.
+## Live app
+
+**https://colluvia.onrender.com**
+
+It runs on Render's free plan. After 15 quiet minutes it sleeps, so the first visit can take a minute. "Get today's forecast" depends on the DMC website and Open-Meteo, which don't always answer a shared server. It is more reliable on your own computer.
+
+On your own computer, all of 2026 works without internet. Only "Get today's forecast" needs a connection.
+
+<details>
+<summary>Settings used on Render</summary>
+
+| Setting | Value |
+|---|---|
+| Build command | `pip install -r requirements.txt` |
+| Start command | `uvicorn app:app --host 0.0.0.0 --port $PORT` |
+| Environment variable | `PYTHON_VERSION` = `3.13.18` |
+
+</details>
 
 ## What the app does
 
